@@ -46,15 +46,23 @@ function themeButton(){
  const dark=currentTheme()==='dark';
  return `<button class="avatar theme-toggle" data-action="theme" aria-label="${dark?'Ativar modo claro':'Ativar modo noturno'}" title="${dark?'Modo claro':'Modo noturno'}">${icon(dark?'sun':'moon')}</button>`;
 }
+function refreshThemeButtons(){
+ const dark=currentTheme()==='dark';
+ document.querySelectorAll('.theme-toggle').forEach(node=>{
+  node.setAttribute('aria-label',dark?'Ativar modo claro':'Ativar modo noturno');
+  node.title=dark?'Modo claro':'Modo noturno';
+  node.innerHTML=icon(dark?'sun':'moon');
+ });
+ renderIcons();
+}
 function toggleTheme(){
  const theme=currentTheme()==='dark'?'light':'dark';
  try{localStorage.setItem(themeKey,theme);}catch{}
  applyTheme(theme);
- document.querySelectorAll('.theme-toggle').forEach(node=>{node.outerHTML=themeButton();});
- renderIcons();
+ refreshThemeButtons();
 }
 applyTheme(savedTheme()||(darkQuery?.matches?'dark':'light'));
-darkQuery?.addEventListener?.('change',event=>{if(!savedTheme()){applyTheme(event.matches?'dark':'light');document.querySelectorAll('.theme-toggle').forEach(node=>{node.outerHTML=themeButton();});renderIcons();}});
+darkQuery?.addEventListener?.('change',event=>{if(!savedTheme()){applyTheme(event.matches?'dark':'light');refreshThemeButtons();}});
 function button(text,action,ic,cls='primary'){return `<button class="${cls}" data-action="${action}">${ic?icon(ic):''}${text}</button>`;}
 function empty(title,text,action){return `<div class="empty">${icon('shopping-basket')}<h3>${title}</h3><p>${text}</p>${action||''}</div>`;}
 let renderedPage,renderedSearch;
