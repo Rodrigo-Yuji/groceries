@@ -418,6 +418,12 @@ function bind(){
    merge.disabled=catalogSelected.size<2;
    $('[data-action="catalog-sector"]').disabled=catalogSelected.size===0;
   };
+  const row=control.closest('.catalog-row');
+  if(row)row.onclick=event=>{
+   if(event.target===control)return;
+   control.checked=!control.checked;
+   control.dispatchEvent(new Event('change'));
+  };
  }
  document.querySelectorAll('[data-product-edit]').forEach(el=>el.onclick=()=>productDialog(get(el.dataset.productEdit)));
  document.querySelectorAll('[data-purchase]').forEach(el=>el.onclick=()=>purchaseDialog(get(el.dataset.purchase)));

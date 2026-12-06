@@ -237,7 +237,9 @@ h1{font-size:clamp(1.7rem,3.2vw,2.45rem);font-weight:800;letter-spacing:-.035em;
 .catalog-row{display:grid;grid-template-columns:40px minmax(0,1fr) max-content minmax(240px,380px) 40px;align-items:center;gap:14px;min-height:64px;padding:10px 16px;border-top:1px solid var(--border)}
 .catalog-row:hover{background:var(--hover)}
 .catalog-row.catalog-selecting{grid-template-columns:32px minmax(0,1fr) max-content}
-.catalog-row.catalog-selecting>input{width:20px;height:20px;justify-self:center;accent-color:var(--jade)}
+.catalog-row.catalog-selecting>input{width:20px;height:20px;justify-self:center;accent-color:var(--jade);cursor:pointer}
+.catalog-row.catalog-selecting{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.catalog-row.catalog-selecting:has(input:checked){background:var(--jade-soft)}
 .catalog-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--mint);color:var(--jade)}
 .catalog-icon svg{width:18px;height:18px}
 .catalog-name{min-width:0;overflow-wrap:anywhere}
