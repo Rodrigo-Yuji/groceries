@@ -34,6 +34,27 @@ function toast(message,undo){$('#toast').innerHTML=`<span>${esc(message)}</span>
 function showModal(title,content,wide=false){closeModal();$('#modal-root').innerHTML=`<div class="overlay"><section role="dialog" aria-modal="true" aria-labelledby="dialog-title" class="modal ${wide?'wide':''}"><div class="modal-heading"><h2 id="dialog-title">${esc(title)}</h2><button class="icon-btn" data-close aria-label="Fechar">${icon('x')}</button></div>${content}</section></div>`;enhanceMoneyFields($('#modal-root'));renderIcons();$('[data-close]').onclick=()=>{if(!modalBusy)closeModal();};const overlay=$('.overlay');let backdropPressed=false;overlay.addEventListener('pointerdown',event=>{backdropPressed=event.target===overlay;});overlay.addEventListener('pointercancel',()=>{backdropPressed=false;});overlay.addEventListener('click',event=>{const dismiss=backdropPressed&&event.target===overlay;backdropPressed=false;if(dismiss&&!modalBusy)closeModal();});requestAnimationFrame(()=>$('.modal input:not([type=file]),.modal button')?.focus());}
 function closeModal(){modalCleanup?.();modalCleanup=null;$('#modal-root').innerHTML='';}
 function renderIcons(){createIcons({icons,attrs:{'stroke-width':1.8}});}
+const themeKey='groceries-theme';
+const darkQuery=window.matchMedia?.('(prefers-color-scheme: dark)');
+function savedTheme(){try{return localStorage.getItem(themeKey);}catch{return null;}}
+function currentTheme(){return document.documentElement.dataset.theme==='dark'?'dark':'light';}
+function applyTheme(theme){
+ document.documentElement.dataset.theme=theme;
+ document.querySelector('meta[name=theme-color]')?.setAttribute('content',theme==='dark'?'#0e1613':'#f5f3ec');
+}
+function themeButton(){
+ const dark=currentTheme()==='dark';
+ return `<button class="avatar theme-toggle" data-action="theme" aria-label="${dark?'Ativar modo claro':'Ativar modo noturno'}" title="${dark?'Modo claro':'Modo noturno'}">${icon(dark?'sun':'moon')}</button>`;
+}
+function toggleTheme(){
+ const theme=currentTheme()==='dark'?'light':'dark';
+ try{localStorage.setItem(themeKey,theme);}catch{}
+ applyTheme(theme);
+ document.querySelectorAll('.theme-toggle').forEach(node=>{node.outerHTML=themeButton();});
+ renderIcons();
+}
+applyTheme(savedTheme()||(darkQuery?.matches?'dark':'light'));
+darkQuery?.addEventListener?.('change',event=>{if(!savedTheme()){applyTheme(event.matches?'dark':'light');document.querySelectorAll('.theme-toggle').forEach(node=>{node.outerHTML=themeButton();});renderIcons();}});
 function button(text,action,ic,cls='primary'){return `<button class="${cls}" data-action="${action}">${ic?icon(ic):''}${text}</button>`;}
 function empty(title,text,action){return `<div class="empty">${icon('shopping-basket')}<h3>${title}</h3><p>${text}</p>${action||''}</div>`;}
 let renderedPage,renderedSearch;
@@ -45,7 +66,7 @@ function app(){
  const selection=field?[field.selectionStart,field.selectionEnd,field.selectionDirection]:null;
  const active=nav.find(n=>n[0]===page);const items=records('item'),pending=items.filter(i=>i.bought<i.quantity),bought=items.filter(i=>i.bought>0);
  const status=!navigator.onLine?'Sem internet':state.household?(session.status==='syncing'?'Sincronizando':session.status==='error'?'Sincronização pendente':state.queue.length?'Alterações pendentes':'Casa conectada'):'Neste aparelho';
- $('#app').innerHTML=`<aside class="sidebar"><a class="brand" href="#" aria-label="Groceries, início"><span class="brand-icon">${icon('shopping-basket')}</span><span>Groceries</span></a><div class="sidebar-caption">MENOS ESQUECIMENTO. MAIS TEMPO.</div><nav>${nav.filter(([key])=>key!=='compare').map(([key,ic,title])=>`<button data-page="${key}" class="nav-item ${page===key?'active':''}">${icon(ic)}<span>${title}</span>${key==='list'?`<b>${pending.length}</b>`:''}</button>`).join('')}</nav><div class="sidebar-bottom"><button type="button" class="nav-item comparison-launch" data-action="comparison-dock" aria-haspopup="dialog" aria-expanded="${Boolean($('#comparison-dock'))}" aria-controls="comparison-dock">${icon('scale')}<span>Comparar</span></button><div class="little-illustration">${icon('sprout')}<strong>Uma casa, uma lista.</strong><p>Todo mundo pede.<br>Você compra com tranquilidade.</p></div></div></aside><main><header class="topbar"><span class="breadcrumb">Minha casa <span>/</span> ${active[2]}</span><a class="mobile-brand" href="#" aria-label="Groceries, início"><img src="${import.meta.env.BASE_URL}icon.svg" alt="" width="34" height="34"><span>Groceries</span></a><div class="top-actions"><button class="sync-pill ${session.status==='error'?'warn':''}" data-action="sync">${icon(!navigator.onLine?'wifi-off':state.household?'cloud-check':'hard-drive')}<span>${status}</span></button><button class="avatar" data-action="account" aria-label="Minha conta">${icon('user-round')}</button></div></header><div class="content"><div class="page-heading"><div><div class="eyebrow">${page==='list'?'DO PEDIDO AO CARRINHO':'GROCERIES'}</div><h1>${page==='list'?'O que a casa precisa?':active[2]}</h1><p>${({list:'A lista da casa, os preços e as compras em um só lugar.',products:'Seus produtos de sempre, prontos para a próxima compra.',compare:'Compare o custo por quilo, litro ou unidade.',history:'Cada ida ao mercado, guardada em um só lugar.',prices:'Saiba quanto pagou. Compare com mais clareza.',settings:'Deixe o Groceries do seu jeito.'})[page]}</p></div><div class="heading-actions ${page==='list'?'list-heading-actions':''}">${page==='list'?button(currentShoppingTrip()?'Cancelar ida':'Começar ida','shopping','shopping-cart','secondary')+button('Adicionar item','add','plus'):page==='products'?button(catalogSelecting?'Cancelar seleção':'Selecionar','catalog-select','list-checks','secondary')+button('Novo produto','product','plus'):page==='history'?button('Importar cupom','receipt','scan-line')+button('Importar cupom avulso','receipt-standalone','receipt','secondary'):''}</div></div>${session.error?`<div class="notice">${icon('cloud-off')}<span>${esc(session.error)}</span><button data-page="settings">Ver configuração</button></div>`:''}${state.conflicts.length?`<div class="notice">${icon('git-compare-arrows')}<span>${state.conflicts.length} alteração(ões) precisam de revisão porque outra pessoa editou o mesmo item.</span><button data-action="conflicts">Revisar</button></div>`:''}${({list:renderList,products:renderProducts,compare:renderCompare,history:renderHistory,prices:renderPrices,settings:renderSettings})[page]()}</div><footer>Groceries <span>Uma rotina mais leve começa aqui.</span></footer></main><nav class="mobile-nav">${nav.map(([key,ic,title])=>`<button data-page="${key}" class="${page===key?'active':''}" aria-label="${title}">${icon(ic)}<span>${({list:'Lista',products:'Produtos',history:'Cupons',settings:'Ajustes'})[key]||title}</span></button>`).join('')}</nav>`;
+ $('#app').innerHTML=`<aside class="sidebar"><a class="brand" href="#" aria-label="Groceries, início"><span class="brand-icon">${icon('shopping-basket')}</span><span>Groceries</span></a><div class="sidebar-caption">MENOS ESQUECIMENTO. MAIS TEMPO.</div><nav>${nav.filter(([key])=>key!=='compare').map(([key,ic,title])=>`<button data-page="${key}" class="nav-item ${page===key?'active':''}">${icon(ic)}<span>${title}</span>${key==='list'?`<b>${pending.length}</b>`:''}</button>`).join('')}</nav><div class="sidebar-bottom"><button type="button" class="nav-item comparison-launch" data-action="comparison-dock" aria-haspopup="dialog" aria-expanded="${Boolean($('#comparison-dock'))}" aria-controls="comparison-dock">${icon('scale')}<span>Comparar</span></button><div class="little-illustration">${icon('sprout')}<strong>Uma casa, uma lista.</strong><p>Todo mundo pede.<br>Você compra com tranquilidade.</p></div></div></aside><main><header class="topbar"><span class="breadcrumb">Minha casa <span>/</span> ${active[2]}</span><a class="mobile-brand" href="#" aria-label="Groceries, início"><img src="${import.meta.env.BASE_URL}icon.svg" alt="" width="34" height="34"><span>Groceries</span></a><div class="top-actions"><button class="sync-pill ${session.status==='error'?'warn':''}" data-action="sync">${icon(!navigator.onLine?'wifi-off':state.household?'cloud-check':'hard-drive')}<span>${status}</span></button>${themeButton()}<button class="avatar" data-action="account" aria-label="Minha conta">${icon('user-round')}</button></div></header><div class="content"><div class="page-heading"><div><div class="eyebrow">${page==='list'?'DO PEDIDO AO CARRINHO':'GROCERIES'}</div><h1>${page==='list'?'O que a casa precisa?':active[2]}</h1><p>${({list:'A lista da casa, os preços e as compras em um só lugar.',products:'Seus produtos de sempre, prontos para a próxima compra.',compare:'Compare o custo por quilo, litro ou unidade.',history:'Cada ida ao mercado, guardada em um só lugar.',prices:'Saiba quanto pagou. Compare com mais clareza.',settings:'Deixe o Groceries do seu jeito.'})[page]}</p></div><div class="heading-actions ${page==='list'?'list-heading-actions':''}">${page==='list'?button(currentShoppingTrip()?'Cancelar ida':'Começar ida','shopping','shopping-cart','secondary')+button('Adicionar item','add','plus'):page==='products'?button(catalogSelecting?'Cancelar seleção':'Selecionar','catalog-select','list-checks','secondary')+button('Novo produto','product','plus'):page==='history'?button('Importar cupom','receipt','scan-line')+button('Importar cupom avulso','receipt-standalone','receipt','secondary'):''}</div></div>${session.error?`<div class="notice">${icon('cloud-off')}<span>${esc(session.error)}</span><button data-page="settings">Ver configuração</button></div>`:''}${state.conflicts.length?`<div class="notice">${icon('git-compare-arrows')}<span>${state.conflicts.length} alteração(ões) precisam de revisão porque outra pessoa editou o mesmo item.</span><button data-action="conflicts">Revisar</button></div>`:''}${({list:renderList,products:renderProducts,compare:renderCompare,history:renderHistory,prices:renderPrices,settings:renderSettings})[page]()}</div><footer>Groceries <span>Uma rotina mais leve começa aqui.</span></footer></main><nav class="mobile-nav">${nav.map(([key,ic,title])=>`<button data-page="${key}" class="${page===key?'active':''}" aria-label="${title}">${icon(ic)}<span>${({list:'Lista',products:'Produtos',history:'Cupons',settings:'Ajustes'})[key]||title}</span></button>`).join('')}</nav>`;
  enhanceMoneyFields($('#app'));renderIcons();bind();if(page==='prices')bindPriceAnalysis();if(page==='compare')bindComparison();
  for(const [selector,top,left] of previousScroll){const list=$(selector);if(list){list.scrollTop=top;list.scrollLeft=left;}}
  if(selection&&$('#search')){const searchInput=$('#search');searchInput.focus({preventScroll:true});searchInput.setSelectionRange(...selection);}
@@ -284,24 +305,26 @@ function drawPriceTimeline(canvas,points){
   points.length===1?left:left+index/(points.length-1)*(right-left);
  const y=price=>bottom-(price-low)/(high-low)*(bottom-top);
  ctx.font="600 12px 'Plus Jakarta Sans Variable', system-ui, sans-serif";
+ const css=getComputedStyle(document.documentElement),color=(name,fallback)=>css.getPropertyValue(name).trim()||fallback;
+ const gridColor=color('--border','#ece8de'),textColor=color('--muted','#5d6d64'),dashColor=color('--border-hover','#a9b6ad'),lineColor=color('--jade','#17503f'),pointFill=color('--surface','#ffffff');
  ctx.textBaseline='middle';
  ctx.textAlign='right';
  for(let step=0;step<=4;step++){
   const price=low+(high-low)*step/4,pos=y(price);
-  ctx.strokeStyle='#ece8de';ctx.lineWidth=1;
+  ctx.strokeStyle=gridColor;ctx.lineWidth=1;
   ctx.beginPath();ctx.moveTo(left,pos);ctx.lineTo(right,pos);ctx.stroke();
-  ctx.fillStyle='#5d6d64';ctx.fillText(money(price),left-8,pos,66);
+  ctx.fillStyle=textColor;ctx.fillText(money(price),left-8,pos,66);
  }
- ctx.strokeStyle='#a9b6ad';ctx.setLineDash([5,4]);
+ ctx.strokeStyle=dashColor;ctx.setLineDash([5,4]);
  ctx.beginPath();ctx.moveTo(left,y(points[0].price));ctx.lineTo(right,y(points[0].price));ctx.stroke();
- ctx.setLineDash([]);ctx.strokeStyle='#17503f';ctx.lineWidth=3;ctx.lineCap='round';ctx.lineJoin='round';
+ ctx.setLineDash([]);ctx.strokeStyle=lineColor;ctx.lineWidth=3;ctx.lineCap='round';ctx.lineJoin='round';
  ctx.beginPath();
  points.forEach((point,index)=>index===0?ctx.moveTo(x(point,index),y(point.price)):ctx.lineTo(x(point,index),y(point.price)));
  ctx.stroke();
  points.forEach((point,index)=>{
-  ctx.fillStyle='#ffffff';ctx.strokeStyle='#17503f';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(x(point,index),y(point.price),index===0?5.5:4,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.fillStyle=pointFill;ctx.strokeStyle=lineColor;ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(x(point,index),y(point.price),index===0?5.5:4,0,Math.PI*2);ctx.fill();ctx.stroke();
  });
- ctx.fillStyle='#5d6d64';ctx.textAlign='left';
+ ctx.fillStyle=textColor;ctx.textAlign='left';
  ctx.fillText(dateLabel(points[0].date),left,bottom+22);
  if(earliest!==latest){ctx.textAlign='right';ctx.fillText(dateLabel(points.at(-1).date),right,bottom+22);}
  return points.map((point,index)=>({point,x:x(point,index),y:y(point.price)}));
@@ -420,7 +443,7 @@ function shoppingTripDialog(){
   void enableShoppingNotifications().then(app).catch(()=>{});
  };
 }
-const actions={'comparison-dock':openComparisonDock,'catalog-select':selectCatalogMode,'catalog-merge':mergeCatalogProducts,'catalog-sector':changeSelectedSector,shopping:shoppingTripDialog,'shopping-notifications':async()=>{await enableShoppingNotifications().catch(()=>{});app();},add:()=>itemDialog(),product:()=>productDialog(),receipt:()=>receiptDialog(),'receipt-standalone':()=>receiptDialog(undefined,true),finish:()=>finishDialog(),account:()=>accountDialog(),house:()=>houseDialog(),sync:()=>{if(state.household){void sync();toast('Tentando sincronizar…');}else toast('Lista salva neste aparelho. Entre na sua conta para compartilhar.');},sector:()=>sectorDialog(),install:()=>install(),export:()=>exportBackup(),conflicts:()=>conflictDialog()};
+const actions={theme:toggleTheme,'comparison-dock':openComparisonDock,'catalog-select':selectCatalogMode,'catalog-merge':mergeCatalogProducts,'catalog-sector':changeSelectedSector,shopping:shoppingTripDialog,'shopping-notifications':async()=>{await enableShoppingNotifications().catch(()=>{});app();},add:()=>itemDialog(),product:()=>productDialog(),receipt:()=>receiptDialog(),'receipt-standalone':()=>receiptDialog(undefined,true),finish:()=>finishDialog(),account:()=>accountDialog(),house:()=>houseDialog(),sync:()=>{if(state.household){void sync();toast('Tentando sincronizar…');}else toast('Lista salva neste aparelho. Entre na sua conta para compartilhar.');},sector:()=>sectorDialog(),install:()=>install(),export:()=>exportBackup(),conflicts:()=>conflictDialog()};
 function bindCatalogForms(){
  document.querySelectorAll('[data-catalog-add]').forEach(form=>{
   const id=form.dataset.catalogAdd;
