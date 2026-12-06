@@ -589,3 +589,20 @@ fieldset{min-width:0;border:1px solid var(--border);border-radius:var(--radius)}
 .controlai-option small{display:block;margin-top:2px;color:var(--muted);font-size:.8rem;line-height:1.4}
 .modal .controlai-option{margin-top:12px}
 .controlai-tag{display:inline-block;margin-left:4px;padding:0 7px;border-radius:99px;background:var(--blue-soft);color:var(--blue);font-size:.7rem;font-weight:700;vertical-align:1px}
+
+/* ---------- No long-press menus outside typed fields ---------- */
+body{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+img,svg,a{-webkit-user-drag:none}
+input,textarea,[contenteditable]:not([contenteditable=false]){-webkit-touch-callout:default;-webkit-user-select:text;user-select:text}
+input[type=checkbox],input[type=radio],input[type=file]{-webkit-user-select:none;user-select:none}
+
+/* ---------- Item dialog: quantity + unit ---------- */
+.item-quantity-and-facts{grid-template-columns:minmax(96px,124px) minmax(96px,124px) minmax(0,1fr)}
+.item-quantity-and-facts .item-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+.item-unit-field{display:grid;gap:4px;min-width:0}
+.item-unit-field>label{font-size:.8rem;font-weight:600}
+.item-unit-field select{min-height:44px;padding:8px 10px;font-weight:700}
+@media(max-width:720px){
+ .item-quantity-and-facts{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .item-quantity-and-facts .item-facts{grid-column:1/-1}
+}

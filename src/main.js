@@ -14,6 +14,12 @@ import {readImage,readQR,readReceiptFiles,importFiscalURL} from './receipt.js';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icon=(name,cls='')=>`<i data-lucide="${name}" class="${cls}"></i>`;
+// The app behaves like a native app: right-click and long-press menus only open inside
+// fields people type in (search, prices, names), where copy and paste are useful.
+const typedField='textarea,[contenteditable]:not([contenteditable=false]),input:not([type=checkbox],[type=radio],[type=button],[type=submit],[type=reset],[type=file],[type=range],[type=color],[type=image],[type=hidden])';
+document.addEventListener('contextmenu',event=>{
+ if(!(event.target instanceof Element&&event.target.closest(typedField)))event.preventDefault();
+});
 function rememberName(key,name){
  if(!key||!name)return;
  const existing=records('alias').find(row=>row.key===key);
@@ -502,7 +508,7 @@ function fitItemDialog(){
 
 function itemDialog(item=null,product=null){
  const p=product|| (item?.productId?get(item.productId):null);const value=item||{name:p?.name||'',quantity:1,unit:p?.unit||'un',sector:p?.sector||'Sem setor',price:p?.lastPrice??null,size:p?.size||1,packUnit:p?.packUnit||'un',presentation:p?.presentation||''};
- showModal(item?'Editar item':'Adicionar à lista',`<form id="item-form"><div class="item-form-body"><label>Produto<input name="name" id="product-name" value="${esc(value.name)}" placeholder="Ex.: leite integral" maxlength="120" required autocomplete="off"></label><div id="duplicate-hint" class="field-hint"></div><div id="catalog-matches" class="catalog-matches"></div><div class="item-quantity-and-facts"><div class="item-quantity-field"><label for="item-quantity">Quantidade</label><div class="catalog-quantity item-quantity-stepper"><button type="button" class="icon-btn" data-item-qty="-1" aria-label="Diminuir uma unidade">${icon('minus')}</button><input id="item-quantity" name="quantity" type="number" min="0.001" max="100000" step="0.001" inputmode="decimal" value="${value.quantity}" required><button type="button" class="icon-btn" data-item-qty="1" aria-label="Aumentar uma unidade">${icon('plus')}</button></div></div><dl class="item-facts"><div><dt>Setor</dt><dd id="item-sector"></dd></div><div><dt>Unidade</dt><dd id="item-unit"></dd></div><div><dt>Preço por unidade</dt><dd id="item-price"></dd></div></dl></div><label>Observação (opcional) para quem fará as compras<input name="note" value="${esc(value.note)}" maxlength="300" placeholder="Marca preferida, substituição…"></label>${!item?'<label class="item-bought-now"><input type="checkbox" name="boughtNow">Já coloquei no carrinho</label>':''}<p id="form-error" class="form-error" role="alert"></p></div><div class="modal-actions item-form-actions">${item?'<button type="button" class="danger-text" id="remove-item">Remover item</button>':'<button type="button" class="secondary" data-cancel>Cancelar</button>'}<button class="primary" type="submit">${icon('plus')}${item?'Salvar alterações':'Adicionar à lista'}</button></div></form>`);
+ showModal(item?'Editar item':'Adicionar à lista',`<form id="item-form"><div class="item-form-body"><label>Produto<input name="name" id="product-name" value="${esc(value.name)}" placeholder="Ex.: leite integral" maxlength="120" required autocomplete="off"></label><div id="duplicate-hint" class="field-hint"></div><div id="catalog-matches" class="catalog-matches"></div><div class="item-quantity-and-facts"><div class="item-quantity-field"><label for="item-quantity">Quantidade</label><div class="catalog-quantity item-quantity-stepper"><button type="button" class="icon-btn" data-item-qty="-1" aria-label="Diminuir uma unidade">${icon('minus')}</button><input id="item-quantity" name="quantity" type="number" min="0.001" max="100000" step="0.001" inputmode="decimal" value="${value.quantity}" required><button type="button" class="icon-btn" data-item-qty="1" aria-label="Aumentar uma unidade">${icon('plus')}</button></div></div><div class="item-unit-field"><label for="item-unit">Unidade</label><select id="item-unit" name="unit">${units(value.unit||'un')}</select></div><dl class="item-facts"><div><dt>Setor</dt><dd id="item-sector"></dd></div><div><dt>Preço por unidade</dt><dd id="item-price"></dd></div></dl></div><label>Observação (opcional) para quem fará as compras<input name="note" value="${esc(value.note)}" maxlength="300" placeholder="Marca preferida, substituição…"></label>${!item?'<label class="item-bought-now"><input type="checkbox" name="boughtNow">Já coloquei no carrinho</label>':''}<p id="form-error" class="form-error" role="alert"></p></div><div class="modal-actions item-form-actions">${item?'<button type="button" class="danger-text" id="remove-item">Remover item</button>':'<button type="button" class="secondary" data-cancel>Cancelar</button>'}<button class="primary" type="submit">${icon('plus')}${item?'Salvar alterações':'Adicionar à lista'}</button></div></form>`);
  fitItemDialog();
  const quantity=$('#item-quantity');
  for(const button of document.querySelectorAll('[data-item-qty]')){
@@ -517,11 +523,20 @@ function itemDialog(item=null,product=null){
  let selectedProductId=p?.id,mergeId='';
  const form=$('#item-form');
  const productInput=$('#product-name');
+ // The unit follows the product or the typed name until the person picks one.
+ const unitField=$('#item-unit');
+ let unitChosen=Boolean(item);
+ const withChosenUnit=details=>{
+  if(!unitChosen){unitField.value=details.unit;return details;}
+  const unit=unitField.value;
+  if(unit===details.unit)return details;
+  // A price per kg does not apply to "un": drop the estimate instead of showing a wrong one.
+  return {...details,unit,price:null,packUnit:details.packUnit===details.unit?unit:details.packUnit};
+ };
  const updateProduct=()=>{
   const name=productInput.value,existing=selectedProductId?get(selectedProductId):null;
-  const details=requestDetails(existing?.name||name,existing,item);
+  const details=withChosenUnit(requestDetails(existing?.name||name,existing,item));
   $('#item-sector').textContent=details.sector;
-  $('#item-unit').textContent=details.unit;
   $('#item-price').textContent=priceLabel(details.price);
   const pending=records('item').filter(row=>row.id!==item?.id&&row.unit===details.unit);
   const sameProduct=row=>existing?row.productId===existing.id:!row.productId;
@@ -550,6 +565,7 @@ function itemDialog(item=null,product=null){
   }
  };
  productInput.oninput=()=>{selectedProductId=undefined;mergeId='';updateProduct();};
+ unitField.onchange=()=>{unitChosen=true;mergeId='';updateProduct();};
  updateProduct();
  $('[data-cancel]')?.addEventListener('click',closeModal);
  $('#remove-item')?.addEventListener('click',()=>confirmRemoveItem(item.id));
@@ -560,7 +576,7 @@ function itemDialog(item=null,product=null){
   const typed=f.name.trim();
   if(!typed||!(qty>0&&qty<=100000))return;
   const existing=selectedProductId?get(selectedProductId):null,name=existing?.name||typed;
-  const details=requestDetails(name,existing,item);
+  const details=withChosenUnit(requestDetails(name,existing,item));
   const sameProduct=row=>existing?row.productId===existing.id:!row.productId;
   const matches=records('item').filter(row=>row.id!==item?.id&&sameProduct(row));
   const dup=matches.find(row=>row.id===mergeId&&row.unit===details.unit&&equivalentRequestNames(row.name,typed))||
